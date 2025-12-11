@@ -25,6 +25,7 @@ export default {
 				modules: {
 					"index.js": untrustedCode
 				},
+				blarg: "blarg",
 				env: {
 					// Provide the untrusted code with a custom API
 					CUSTOM_BINDING_API: ctx.exports.Greeter({ props : { greeting: 'Hello' }}),
