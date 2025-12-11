@@ -1,23 +1,28 @@
-import { WorkerEntrypoint } from 'cloudflare:workers';
-
-export class Greeter extends WorkerEntrypoint {
-	async greet(name: string) {
-	  return `${this.ctx.props.greeting}, ${name}!`;
-	}
-  }
+import { WorkerEntrypoint, DurableObject } from 'cloudflare:workers';
 
 const untrustedCode = `
 						export default {
 							async fetch(request, env, ctx) {
-								const greeting = await env.CUSTOM_BINDING_API.greet(env.USERNAME);
+								const greeting = await env.DO_INSTANCE.sayHello();
 								console.log(greeting);
 								return new Response(greeting + " (sent from a dynamically loaded worker)");
 							}
 						};
 					`
 
+export class MyDurableObject extends DurableObject {
+	constructor(ctx, env) {
+		super(ctx, env);
+	}
+	
+	sayHello() {
+		return "hello"
+	}
+}
+
 export default {
-	async fetch(request, env, ctx): Promise<Response> {		
+	async fetch(request, env, ctx): Promise<Response> {
+		const doStub = env.MY_DURABLE_OBJECT.getByName("some-id");
 		const worker = env.LOADER.get('some-id-you-define', () => {
 			return {
 				compatibilityDate: "2025-06-01", 
@@ -26,10 +31,7 @@ export default {
 					"index.js": untrustedCode
 				},
 				env: {
-					// Provide the untrusted code with a custom API
-					CUSTOM_BINDING_API: ctx.exports.Greeter({ props : { greeting: 'Hello' }}),
-					// Provide the untrusted code with any environment variables
-					USERNAME: 'brendan'
+					DO_INSTANCE: doStub
 				}
 			};
 		});
