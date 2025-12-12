@@ -1,19 +1,24 @@
-import { WorkerEntrypoint } from 'cloudflare:workers';
-
-export class Greeter extends WorkerEntrypoint {
-	async greet(name: string) {
-	  return `${this.ctx.props.greeting}, ${name}!`;
-	}
-  }
-
 const untrustedCode = `
+						import { DurableObject } from 'cloudflare:workers';
 						export default {
 							async fetch(request, env, ctx) {
-								const greeting = await env.CUSTOM_BINDING_API.greet(env.USERNAME);
+								const stub = await env.MY_DURABLE_OBJECT.getByName("some-name");
+								const greeting = await stub.sayHello();
 								console.log(greeting);
 								return new Response(greeting + " (sent from a dynamically loaded worker)");
 							}
 						};
+
+						export class MyDurableObject extends DurableObject {
+							constructor(ctx, env) {
+								super(ctx, env);
+							}
+
+							sayHello() {
+								return "hello"
+							}
+						}
+
 					`
 
 export default {
@@ -26,10 +31,7 @@ export default {
 					"index.js": untrustedCode
 				},
 				env: {
-					// Provide the untrusted code with a custom API
-					CUSTOM_BINDING_API: ctx.exports.Greeter({ props : { greeting: 'Hello' }}),
-					// Provide the untrusted code with any environment variables
-					USERNAME: 'brendan'
+					MY_DURABLE_OBJECT: env.MY_DURABLE_OBJECT // This obviously doesn't make sense, the DO class isn't declared so how would it work
 				}
 			};
 		});
